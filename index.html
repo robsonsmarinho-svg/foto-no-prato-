@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto no Prato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: direto, de cozinha de casa, sem frescura de app fitness
+   IDEA: a etiqueta da balança de feira — peso, item, total grande
+   PICTURE: a foto do prato com o total em kcal impresso como etiqueta
+   COLOUR and TYPE: branco quente, verde-folha escuro, tomate como acento; Outfit
+   LAYOUT: coluna única no celular: foto+etiqueta, itens editáveis, diário do dia */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121a14);--card:light-dark(#ffffff,#1b261e);--ink:light-dark(#1d2b20,#e9efe8);--mut:light-dark(#5d6b60,#a3b2a6);--line:light-dark(#e3e6dd,#2c3a2f);--leaf:light-dark(#2f6b3a,#7fc48c);--tom:light-dark(#d9432b,#ff7a5f);--soft:light-dark(#eef4ea,#203024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:4px 0 4px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px}
+.shot{position:relative;border-radius:22px;overflow:hidden;background:var(--soft);border:2px dashed var(--line);min-height:300px;display:grid;place-items:center;text-align:center}
+.shot.has{border-style:solid;border-color:transparent}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.empty{padding:28px;color:var(--mut)}
+.empty svg{width:92px;height:92px;display:block;margin:0 auto 10px}
+.tag{position:absolute;right:14px;bottom:14px;background:var(--card);color:var(--ink);border-radius:14px;padding:10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.22);text-align:right;border-left:6px solid var(--tom)}
+.tag b{display:block;font-size:clamp(30px,8vw,44px);line-height:1;font-weight:800}
+.tag span{font-size:13px;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+button,.btn,select,input{font:inherit;font-size:16px}
+button,.btn{min-height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--leaf);color:#fff;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button.alt,.btn.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,.btn:focus-within,select:focus-visible,input:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+.btn input{display:none}
+.grow{flex:1 1 180px}
+label.ref{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);flex:1 1 220px}
+select,input[type=number],input[type=text]{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+.note{font-size:14px;color:var(--mut);margin:6px 0}
+.warn{background:light-dark(#fff3ee,#2d1d18);border-left:5px solid var(--tom);padding:10px 14px;border-radius:10px;font-size:14px;margin:14px 0}
+.status{min-height:24px;font-size:15px;color:var(--leaf);font-weight:600}
+.status.err{color:var(--tom)}
+h2{font-size:22px;margin:28px 0 8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.item .nm{font-weight:600}
+.item .meta{font-size:13px;color:var(--mut)}
+.item .kc{font-weight:800;font-size:20px;text-align:right;white-space:nowrap}
+.item .ctl{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.item input[type=range]{flex:1 1 140px;accent-color:var(--leaf);height:32px}
+.item input[type=number]{width:90px;text-align:right}
+.x{min-height:44px;padding:0 14px;background:transparent;color:var(--tom);border:1px solid var(--line)}
+.low{color:var(--tom);font-size:12px;font-weight:600}
+.macros{display:grid;gap:8px;margin:14px 0}
+.mac{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.bar{height:12px;background:var(--soft);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px}
+.mac b{text-align:right;white-space:nowrap}
+.day{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px}
+.day div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.day div:last-child{border:0}
+.day .tot{font-weight:800;font-size:18px}
+.hidden{display:none!important}
+@media(prefers-reduced-motion:no-preference){.item{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Foto no Prato</h1>
+  <p class="sub">Fotografe a refeição, confira as gramas e veja calorias e macros.</p>
+
+  <div class="shot" id="shot">
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="58" rx="44" ry="30" fill="#c9d8c4"/><ellipse cx="50" cy="54" rx="36" ry="23" fill="#fff"/><ellipse cx="38" cy="52" rx="13" ry="8" fill="#f3e3b5"/><ellipse cx="60" cy="50" rx="11" ry="7" fill="#6b3f2a"/><circle cx="56" cy="62" r="6" fill="#d9432b"/><circle cx="66" cy="60" r="4" fill="#2f6b3a"/></svg>
+      Toque em <b>Abrir câmera</b> para começar.<br>De cima, com o prato inteiro aparecendo.
+    </div>
+    <img id="prev" class="hidden" alt="Foto da refeição">
+    <video id="vid" class="hidden" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+    <button id="snap" class="hidden" aria-label="Capturar foto" style="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:76px;height:76px;min-height:76px;padding:0;border-radius:50%;background:#fff;border:6px solid var(--tom);box-shadow:0 4px 18px rgba(0,0,0,.35)"></button>
+    <button id="fechaCam" class="hidden alt" style="position:absolute;top:12px;right:12px;min-height:40px;padding:0 14px">Fechar</button>
+    <div class="tag hidden" id="tag"><b id="tagK">0</b><span>kcal estimadas</span></div>
+  </div>
+
+  <div class="row">
+    <button id="abreCam" class="grow">📷 Abrir câmera</button>
+    <label class="btn alt grow">Galeria<input id="cam" type="file" accept="image/*"></label>
+  </div>
+  <p class="note">Na primeira vez o navegador pede permissão para usar a câmera: toque em Permitir.</p>
+  <div class="row">
+    <label class="ref">Referência de tamanho na foto
+      <select id="ref">
+        <option value="prato raso comum de cerca de 24 cm de diâmetro">Prato raso comum (~24 cm)</option>
+        <option value="prato fundo de cerca de 22 cm">Prato fundo (~22 cm)</option>
+        <option value="marmita/pote retangular de cerca de 750 ml">Marmita (~750 ml)</option>
+        <option value="tigela/bowl de cerca de 15 cm">Tigela (~15 cm)</option>
+        <option value="sem referência; use talheres e objetos visíveis">Sem referência</option>
+      </select>
+    </label>
+    <label class="ref">Observação (opcional)
+      <input id="obs" type="text" placeholder="ex.: frango frito, arroz com óleo">
+    </label>
+  </div>
+  <div class="row"><button id="go" class="grow" disabled>Analisar refeição</button></div>
+  <div class="status" id="st" role="status"></div>
+
+  <div id="res" class="hidden">
+    <h2>Itens identificados</h2>
+    <p class="note">Ajuste as gramas: é aqui que se corrige a maior parte do erro.</p>
+    <div id="items"></div>
+    <div class="row">
+      <select id="addSel" class="grow" aria-label="Adicionar item da tabela"></select>
+      <button class="alt" id="addBtn">+ Adicionar</button>
+    </div>
+    <div class="macros" id="mac"></div>
+    <div class="warn">Os apps de foto costumam <b>subestimar</b> a refeição, principalmente óleo, manteiga e molho que não aparecem na imagem. Trate o total como piso, não como teto.</div>
+    <div class="row"><button id="save" class="grow">Somar ao dia de hoje</button><button class="alt" id="clr">Nova foto</button></div>
+  </div>
+
+  <h2>Hoje</h2>
+  <div class="day" id="day"></div>
+  <details id="cfg" class="day" style="margin-top:20px;padding:12px 14px">
+    <summary style="cursor:pointer;font-weight:600;min-height:32px">Configurações (chave do Gemini)</summary>
+    <p class="note">Gere uma chave grátis em aistudio.google.com → Get API key e cole aqui. Ela fica salva só neste celular.</p>
+    <div class="row"><label class="ref">Chave da API<input id="key" type="password" autocomplete="off" placeholder="AIza…"></label>
+    <label class="ref">Modelo<input id="model" type="text" placeholder="gemini-2.5-flash"></label></div>
+    <div class="row"><button id="saveCfg">Salvar</button><span class="status" id="cfgSt"></span></div>
+  </details>
+  <p class="note">Valores de referência por 100 g, aproximados com base nas tabelas TACO (Unicamp) e USDA. Itens fora da tabela usam estimativa da IA e aparecem marcados. O diário e a chave ficam salvos só neste navegador.</p>
+</div>
+
+<script>
+{
+const T=[
+["Arroz branco cozido",128,2.5,28.1,.2],["Arroz integral cozido",124,2.6,25.8,1],["Feijão carioca cozido",76,4.8,13.6,.5],["Feijão preto cozido",77,4.5,14,.5],["Feijoada",117,8.7,11.6,6.5],["Macarrão cozido",158,5.8,30.9,.9],["Farofa pronta",406,2.1,80.3,9.1],["Cuscuz de milho cozido",113,2.2,25.3,.7],["Batata inglesa cozida",52,1.2,11.9,.1],["Batata frita",267,5,35.6,13.1],["Batata doce cozida",77,.6,18.4,.1],["Mandioca cozida",125,.6,30.1,.3],
+["Peito de frango grelhado",159,32,0,2.5],["Coxa de frango assada",215,28.5,0,10.4],["Carne bovina patinho grelhado",219,35.9,0,7.3],["Alcatra grelhada",241,31.9,0,11.6],["Picanha grelhada",289,26.4,0,19.5],["Carne moída refogada",212,26.7,0,10.9],["Hambúrguer bovino grelhado",210,13.2,11.3,12.4],["Linguiça de porco grelhada",296,23.2,0,21.9],["Salmão grelhado",229,26.1,0,13],["Tilápia grelhada",128,26,0,2.7],["Ovo cozido",146,13.3,.6,9.5],["Ovo frito",240,15.6,1.2,18.6],
+["Pão francês",300,8,58.6,3.1],["Pão de forma",253,9.4,49.9,2.7],["Pão de queijo",363,5.1,34.2,24.6],["Tapioca (sem recheio)",240,0,60,0],["Queijo muçarela",330,22.6,3,25.2],["Queijo minas frescal",264,17.4,3.2,20.2],["Presunto",94,14.3,1.4,2.7],["Requeijão",257,9.6,2.4,23.4],["Manteiga",726,.4,.1,82.4],["Leite integral",61,2.9,4.3,3.2],["Iogurte natural",51,4.1,1.9,3],["Aveia em flocos",394,13.9,66.6,8.5],
+["Alface",11,1.3,1.7,.2],["Tomate",15,1.1,3.1,.2],["Cenoura crua",34,1.3,7.7,.2],["Brócolis cozido",25,2.1,4.4,.5],["Banana prata",98,1.3,26,.1],["Maçã",56,.3,15.2,0],["Laranja",37,1,8.9,.1],["Mamão papaia",40,.5,10.4,.1],["Abacate",96,1.2,6,8.4],["Açaí (polpa)",58,.8,6.2,3.9],
+["Azeite de oliva",884,0,0,100],["Óleo de preparo",884,0,0,100],["Maionese",302,.6,7.9,30.5],["Coxinha de frango",283,9.6,34.5,11.8],["Pizza de muçarela",280,12,30,12],["Chocolate ao leite",540,7.2,59.6,30.3],["Açúcar",387,0,99.5,0],["Refrigerante de cola",37,0,9.5,0],["Cerveja",41,.3,3.3,0]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let blob=null,items=[];
+const KK='fotoNoPrato.key',MK='fotoNoPrato.model';
+const getKey=()=>{try{return localStorage.getItem(KK)||''}catch(e){return ''}};
+const getModel=()=>{try{return localStorage.getItem(MK)||'gemini-2.5-flash'}catch(e){return 'gemini-2.5-flash'}};
+let sample=true;
+const LS='fotoNoPrato.dia';
+const today=()=>new Date().toLocaleDateString('pt-BR');
+function loadDay(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');return d.data===today()?d:{data:today(),refs:[]}}catch(e){return{data:today(),refs:[]}}}
+function saveDay(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
+
+$('addSel').innerHTML='<option value="">Faltou algo? Escolha um item</option>'+T.map((t,i)=>`<option value="${i}">${esc(t[0])}</option>`).join('');
+
+function st(msg,err){$('st').textContent=msg;$('st').classList.toggle('err',!!err)}
+
+async function prepImage(file){
+  const img=await createImageBitmap(file);
+  const s=Math.min(1,1280/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+async function onFile(e){
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{blob=await prepImage(f)}catch(err){blob=f}
+  $('prev').src=URL.createObjectURL(blob);$('prev').classList.remove('hidden');$('empty').classList.add('hidden');$('shot').classList.add('has');
+  $('tag').classList.add('hidden');$('go').disabled=false;
+  st(getKey()?'Foto pronta. Toque em Analisar refeição.':'Foto pronta. Cole sua chave do Gemini em Configurações antes de analisar.',!getKey());
+  e.target.value='';
+}
+$('cam').addEventListener('change',onFile);
+let stream=null;
+function paraCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;['vid','snap','fechaCam'].forEach(id=>$(id).classList.add('hidden'))}
+function mostraFoto(b){blob=b;$('prev').src=URL.createObjectURL(b);$('prev').classList.remove('hidden');$('empty').classList.add('hidden');$('shot').classList.add('has');$('tag').classList.add('hidden');$('go').disabled=false;
+  st(getKey()?'Foto pronta. Toque em Analisar refeição.':'Foto pronta. Cole sua chave do Gemini em Configurações antes de analisar.',!getKey())}
+$('abreCam').addEventListener('click',async()=>{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st('Este navegador não libera a câmera aqui. Use a Galeria, ou abra pelo Chrome no endereço https.',true);return}
+  try{
+    paraCam();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    const v=$('vid');v.srcObject=stream;await v.play().catch(()=>{});
+    $('prev').classList.add('hidden');$('empty').classList.add('hidden');$('shot').classList.add('has');$('tag').classList.add('hidden');
+    ['vid','snap','fechaCam'].forEach(id=>$(id).classList.remove('hidden'));
+    st('Enquadre o prato inteiro, de cima, e toque no botão branco.');
+  }catch(e){
+    st(e&&e.name==='NotAllowedError'?'Permissão da câmera negada. Libere em Configurações do site (cadeado na barra de endereço).':'Não consegui abrir a câmera ('+(e&&e.name?e.name:'erro')+'). Use a Galeria.',true);
+    paraCam();if(!blob){$('empty').classList.remove('hidden');$('shot').classList.remove('has')}
+  }
+});
+$('snap').addEventListener('click',()=>{
+  const v=$('vid');if(!v.videoWidth)return;
+  const s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
+  const c=document.createElement('canvas');c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  c.toBlob(b=>{paraCam();if(b)mostraFoto(b)},'image/jpeg',.85);
+});
+$('fechaCam').addEventListener('click',()=>{paraCam();if(blob){$('prev').classList.remove('hidden')}else{$('empty').classList.remove('hidden');$('shot').classList.remove('has')}st('')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)paraCam()});
+
+function prompt(){
+  const lista=T.map(t=>t[0]).join('; ');
+  return `Você é um nutricionista analisando a foto de uma refeição brasileira.
+Referência de tamanho: ${$('ref').value}.
+Observação do usuário: ${$('obs').value||'nenhuma'}.
+Identifique cada alimento separado e estime o peso em gramas da porção visível.
+Regras:
+- Use, quando possível, exatamente um nome desta lista: ${lista}.
+- Se o alimento não estiver na lista, use um nome curto e informe kcal, proteína, carboidrato e gordura por 100 g.
+- Se houver sinal de fritura, refogado, molho ou manteiga, inclua um item "Óleo de preparo" ou "Manteiga" com as gramas estimadas, mesmo que não apareça.
+- Seja conservador para não subestimar: porções brasileiras costumam ser generosas.
+Responda SOMENTE com JSON neste formato:
+{"itens":[{"nome":"...","gramas":0,"confianca":"alta|media|baixa","kcal100":null,"p100":null,"c100":null,"g100":null}],"comentario":"uma frase curta"}`;
+}
+function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim()}
+function toItem(o){
+  const n=norm(o.nome);const i=T.findIndex(t=>norm(t[0])===n);
+  const g=Math.max(0,Math.round(Number(o.gramas)||0));
+  if(i>=0)return{nome:T[i][0],g,k:T[i][1],p:T[i][2],c:T[i][3],f:T[i][4],conf:o.confianca||'',ia:false};
+  const num=v=>Math.max(0,Number(v)||0);
+  return{nome:String(o.nome||'Item'),g,k:num(o.kcal100),p:num(o.p100),c:num(o.c100),f:num(o.g100),conf:o.confianca||'',ia:true};
+}
+$('go').addEventListener('click',async()=>{
+  if(!blob)return;
+  if(!getKey()){st('Cole sua chave do Gemini em Configurações (no fim da página).',true);$('cfg').open=true;$('key').focus();return}
+  $('go').disabled=true;st('Analisando a foto…');
+  try{
+    let r;
+    r=await gemini(prompt(),blob);
+    const arr=(r&&Array.isArray(r.itens))?r.itens:[];
+    if(!arr.length){st('Não reconheci alimentos nesta foto. Tente outra, de cima e com boa luz.',true);return}
+    items=arr.map(toItem).filter(x=>x.nome);
+    render();$('res').classList.remove('hidden');
+    st(r.comentario?String(r.comentario):'Pronto. Confira as gramas.');
+  }catch(e){
+    const code=e&&e.code;
+    st(code===429?'Limite grátis do Gemini atingido. Espere um pouco e tente de novo.':(code===400||code===403)?'Chave ou modelo inválido. Confira em Configurações.':code===404?'Modelo não encontrado. Troque o nome em Configurações.':'Não consegui analisar agora ('+(e&&e.message?e.message:'erro')+').',true);
+  }finally{$('go').disabled=false}
+});
+
+const kc=x=>x.k*x.g/100, mc=(x,k)=>x[k]*x.g/100;
+function totals(){return items.reduce((a,x)=>({k:a.k+kc(x),p:a.p+mc(x,'p'),c:a.c+mc(x,'c'),f:a.f+mc(x,'f')}),{k:0,p:0,c:0,f:0})}
+function render(){
+  $('items').innerHTML=items.map((x,i)=>`<div class="item">
+    <div><div class="nm">${esc(x.nome)}</div><div class="meta">${Math.round(x.k)} kcal/100 g${x.ia?' · estimativa da IA':''}${x.conf==='baixa'?' · <span class="low">confiança baixa</span>':''}</div></div>
+    <div class="kc" id="k${i}">${Math.round(kc(x))} kcal</div>
+    <div class="ctl"><input type="range" min="0" max="${Math.max(600,x.g*2)}" step="5" value="${x.g}" data-i="${i}" aria-label="Gramas de ${esc(x.nome)}">
+    <input type="number" min="0" step="5" value="${x.g}" data-i="${i}" aria-label="Gramas"> g
+    <button class="x" data-del="${i}" aria-label="Remover ${esc(x.nome)}">Remover</button></div></div>`).join('')||'<p class="note">Nenhum item. Adicione pela lista abaixo.</p>';
+  sum();
+}
+function sum(){
+  const t=totals();
+  $('tagK').textContent=Math.round(t.k).toLocaleString('pt-BR');$('tag').classList.toggle('hidden',!items.length);
+  const kp=t.p*4,kcarb=t.c*4,kf=t.f*9,tot=Math.max(1,kp+kcarb+kf);
+  $('mac').innerHTML=[['Proteína',t.p,kp,'var(--leaf)'],['Carboidrato',t.c,kcarb,'#e0a526'],['Gordura',t.f,kf,'var(--tom)']]
+    .map(m=>`<div class="mac"><span>${m[0]}</span><div class="bar"><i style="width:${(m[2]/tot*100).toFixed(1)}%;background:${m[3]}"></i></div><b>${m[1].toFixed(0)} g</b></div>`).join('');
+}
+$('items').addEventListener('input',e=>{
+  const i=e.target.dataset.i;if(i===undefined)return;
+  const v=Math.max(0,Math.round(Number(e.target.value)||0));items[i].g=v;
+  $('items').querySelectorAll(`[data-i="${i}"]`).forEach(el=>{if(el!==e.target)el.value=v});
+  $('k'+i).textContent=Math.round(kc(items[i]))+' kcal';sum();
+});
+$('items').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){items.splice(+d,1);render()}});
+$('addBtn').addEventListener('click',()=>{const v=$('addSel').value;if(v==='')return;const t=T[+v];items.push({nome:t[0],g:100,k:t[1],p:t[2],c:t[3],f:t[4],conf:'',ia:false});$('addSel').value='';render();$('res').classList.remove('hidden')});
+$('save').addEventListener('click',()=>{
+  if(!items.length)return;const t=totals();const d=loadDay();
+  d.refs.push({h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),k:Math.round(t.k),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f)});
+  saveDay(d);renderDay();st('Refeição somada ao dia.');
+});
+$('clr').addEventListener('click',()=>{paraCam();items=[];blob=null;$('res').classList.add('hidden');$('prev').classList.add('hidden');$('empty').classList.remove('hidden');$('shot').classList.remove('has');$('tag').classList.add('hidden');$('go').disabled=true;st('');window.scrollTo({top:0,behavior:'smooth'})});
+function renderDay(){
+  const d=loadDay();
+  if(!d.refs.length){$('day').innerHTML='<div><span class="note">Nenhuma refeição registrada hoje.</span></div>';return}
+  const s=d.refs.reduce((a,r)=>({k:a.k+r.k,p:a.p+r.p,c:a.c+r.c,f:a.f+r.f}),{k:0,p:0,c:0,f:0});
+  $('day').innerHTML=d.refs.map((r,i)=>`<div><span>Refeição ${i+1} · ${esc(r.h)}</span><span>${r.k} kcal</span></div>`).join('')+
+   `<div class="tot"><span>Total do dia</span><span>${s.k.toLocaleString('pt-BR')} kcal</span></div><div><span class="note">P ${s.p} g · C ${s.c} g · G ${s.f} g</span><button class="x" id="zera">Zerar dia</button></div>`;
+  $('zera').addEventListener('click',()=>{saveDay({data:today(),refs:[]});renderDay()});
+}
+renderDay();
+
+async function gemini(text,b){
+  const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(b)});
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(getModel())+':generateContent';
+  const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
+    body:JSON.stringify({contents:[{parts:[{text},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseMimeType:'application/json',temperature:.2}})});
+  if(!resp.ok){let m='';try{m=(await resp.json()).error.message}catch(e){}const err=new Error(m||('HTTP '+resp.status));err.code=resp.status;throw err}
+  const j=await resp.json();
+  const t=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+  const s=t.map(p=>p.text||'').join('');
+  return JSON.parse((s.match(/\{[\s\S]*\}/)||['{}'])[0]);
+}
+$('key').value=getKey();$('model').value=getModel();
+$('saveCfg').addEventListener('click',()=>{try{localStorage.setItem(KK,$('key').value.trim());localStorage.setItem(MK,$('model').value.trim()||'gemini-2.5-flash')}catch(e){}
+  $('cfgSt').textContent=getKey()?'Salvo neste celular.':'Chave apagada.';if(blob)$('go').disabled=false});
+if(!getKey())$('cfg').open=true;
+}
+</script>
+</body>
+</html>
