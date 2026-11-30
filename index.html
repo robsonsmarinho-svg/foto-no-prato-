@@ -122,7 +122,7 @@ h2{font-size:22px;margin:28px 0 8px}
     <summary style="cursor:pointer;font-weight:600;min-height:32px">Configurações (chave do Gemini)</summary>
     <p class="note">Gere uma chave grátis em aistudio.google.com → Get API key e cole aqui. Ela fica salva só neste celular.</p>
     <div class="row"><label class="ref">Chave da API<input id="key" type="password" autocomplete="off" placeholder="AIza…"></label>
-    <label class="ref">Modelo<input id="model" type="text" placeholder="gemini-2.5-flash"></label></div>
+    <label class="ref">Modelo<input id="model" type="text" placeholder="automático"></label></div>
     <div class="row"><button id="saveCfg">Salvar</button><span class="status" id="cfgSt"></span></div>
   </details>
   <p class="note">Valores de referência por 100 g, aproximados com base nas tabelas TACO (Unicamp) e USDA. Itens fora da tabela usam estimativa da IA e aparecem marcados. O diário e a chave ficam salvos só neste navegador.</p>
@@ -142,7 +142,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let blob=null,items=[];
 const KK='fotoNoPrato.key',MK='fotoNoPrato.model';
 const getKey=()=>{try{return localStorage.getItem(KK)||''}catch(e){return ''}};
-const getModel=()=>{try{return localStorage.getItem(MK)||'gemini-2.5-flash'}catch(e){return 'gemini-2.5-flash'}};
+const getModel=()=>{try{return localStorage.getItem(MK)||'gemini-flash-latest'}catch(e){return 'gemini-flash-latest'}};
 let sample=true;
 const LS='fotoNoPrato.dia';
 const today=()=>new Date().toLocaleDateString('pt-BR');
@@ -230,10 +230,10 @@ $('go').addEventListener('click',async()=>{
     if(!arr.length){st('Não reconheci alimentos nesta foto. Tente outra, de cima e com boa luz.',true);return}
     items=arr.map(toItem).filter(x=>x.nome);
     render();$('res').classList.remove('hidden');
-    st(r.comentario?String(r.comentario):'Pronto. Confira as gramas.');
+    st((r.comentario?String(r.comentario)+' ':'')+'(modelo: '+getModel()+')');
   }catch(e){
     const code=e&&e.code;
-    st(code===429?'Limite grátis do Gemini atingido. Espere um pouco e tente de novo.':(code===400||code===403)?'Chave ou modelo inválido. Confira em Configurações.':code===404?'Modelo não encontrado. Troque o nome em Configurações.':'Não consegui analisar agora ('+(e&&e.message?e.message:'erro')+').',true);
+    st(code===429?'Limite grátis do Gemini atingido. Espere um pouco e tente de novo.':(code===400||code===403)?'Chave ou modelo inválido. Confira em Configurações.':code===404?'Modelo não encontrado. Troque o nome em Configurações.':'Não consegui analisar: '+(e&&e.message?e.message:'erro desconhecido'),true);
   }finally{$('go').disabled=false}
 });
 
@@ -279,7 +279,23 @@ function renderDay(){
 }
 renderDay();
 
+async function descobreModelo(){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':getKey()}});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}const err=new Error(m||('HTTP '+r.status));err.code=r.status;throw err}
+  const j=await r.json();
+  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
+    .filter(n=>/flash/.test(n)&&!/(lite|tts|image|live|audio|thinking|embed|exp)/.test(n));
+  const ver=n=>{const v=(n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1];return v?parseFloat(v):0};
+  ok.sort((a,b)=>(ver(b)-ver(a))||(/preview/.test(a)-/preview/.test(b))||(a.length-b.length));
+  if(!ok.length)throw Object.assign(new Error('Nenhum modelo Flash disponível para esta chave'),{code:404});
+  try{localStorage.setItem(MK,ok[0])}catch(e){}
+  $('model').value=ok[0];return ok[0];
+}
 async function gemini(text,b){
+  try{return await gemini1(text,b)}
+  catch(e){if(e.code===404||(e.code===400&&/model/i.test(e.message||''))){await descobreModelo();return await gemini1(text,b)}throw e}
+}
+async function gemini1(text,b){
   const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(b)});
   const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(getModel())+':generateContent';
   const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
@@ -288,10 +304,15 @@ async function gemini(text,b){
   const j=await resp.json();
   const t=(((j.candidates||[])[0]||{}).content||{}).parts||[];
   const s=t.map(p=>p.text||'').join('');
-  return JSON.parse((s.match(/\{[\s\S]*\}/)||['{}'])[0]);
+  if(!s){const motivo=((j.candidates||[])[0]||{}).finishReason||(j.promptFeedback||{}).blockReason||'resposta vazia';throw Object.assign(new Error('Gemini não respondeu ('+motivo+')'),{code:0})}
+  let o;try{o=JSON.parse(s)}catch(e){o=JSON.parse((s.match(/[\[{][\s\S]*[\]}]/)||['{}'])[0])}
+  if(Array.isArray(o))o={itens:o};
+  o.itens=o.itens||o.items||o.alimentos||[];
+  o.itens=o.itens.map(x=>({nome:x.nome||x.name||x.alimento,gramas:x.gramas??x.grams??x.peso,confianca:x.confianca||x.confidence,kcal100:x.kcal100,p100:x.p100,c100:x.c100,g100:x.g100}));
+  return o;
 }
 $('key').value=getKey();$('model').value=getModel();
-$('saveCfg').addEventListener('click',()=>{try{localStorage.setItem(KK,$('key').value.trim());localStorage.setItem(MK,$('model').value.trim()||'gemini-2.5-flash')}catch(e){}
+$('saveCfg').addEventListener('click',()=>{try{localStorage.setItem(KK,$('key').value.trim());localStorage.setItem(MK,$('model').value.trim()||'gemini-flash-latest')}catch(e){}
   $('cfgSt').textContent=getKey()?'Salvo neste celular.':'Chave apagada.';if(blob)$('go').disabled=false});
 if(!getKey())$('cfg').open=true;
 }
